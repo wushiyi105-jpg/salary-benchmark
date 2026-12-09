@@ -1,0 +1,35 @@
+{
+  "case_id": "xinchou-synthetic-001",
+  "title": "薪酬对标",
+  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "facts": {
+    "synthetic": true,
+    "scenario": "合成样例：薪酬对标；仅用于建仓与契约测试，不代表真实业务记录",
+    "candidate": {
+      "id": "SYN-CAND-001",
+      "years": 2
+    },
+    "job": {
+      "title": "示例岗位",
+      "requirements": [
+        "合成要求"
+      ]
+    },
+    "evidence": [
+      {
+        "kind": "项目",
+        "text": "合成经历证据"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "name": "薪酬对标合成样例",
+      "version": "2026-12-10",
+      "note": "synthetic fixture"
+    }
+  ],
+  "user_preferences": [
+    "待阶段 B 由用户输入补充"
+  ]
+}
