@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>对照说明详情 · {{ digests.review_id }} · 薪酬对标</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           background: #f5f7fb; color: #172033; }
+    main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 64px; }
+    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
+            padding: 26px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); margin-bottom: 20px; }
+    h1 { margin: 8px 0 6px; font-size: 28px; }
+    h2 { margin: 0 0 12px; font-size: 19px; }
+    h3 { margin: 18px 0 8px; font-size: 16px; }
+    p { line-height: 1.7; color: #46536a; margin: 6px 0; }
+    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+    .tag { display: inline-block; background: #eef4ff; color: #2456b6; border-radius: 999px;
+           padding: 6px 12px; font-size: 13px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; }
+    .kpi { background: #f8faff; border: 1px solid #e3eaf8; border-radius: 14px; padding: 14px; }
+    .kpi b { display: block; font-size: 24px; color: #1b3f8f; }
+    .kpi span { font-size: 13px; color: #6a778f; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #e8edf5; vertical-align: top; }
+    th { color: #6a778f; font-weight: 600; }
+    .ok { color: #1a7f47; }
+    .bad { color: #b42318; }
+    .muted { color: #8b97ab; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 18px; border-radius: 12px;
+          overflow: auto; font-size: 13px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <span class="tag">薪酬分位对照说明 · {{ record.status }} · v{{ record.version }}</span>
+    <h1>对照说明详情 · {{ digests.review_id }} · 薪酬对标</h1>
+    <p>目标岗位 {{ facts.target.title }}（{{ facts.target.position_id }}）·
+      {{ facts.target.job_family }} · {{ facts.target.level }} · {{ facts.target.city }}，
+      评估日期 {{ facts.as_of }}。</p>
+    <div class="kpis">
+      <div class="kpi"><b>{{ facts.counts.recommended_n }}</b><span>采用样本数</span></div>
+      <div class="kpi"><b>{% if facts.recommended %}{{ facts.recommended.p50 }}{% else %}-{% endif %}</b><span>P50（万元）</span></div>
+      <div class="kpi"><b>{% if facts.stance %}{{ facts.stance.label }}{% else %}无口径{% endif %}</b><span>当前定位</span></div>
+      <div class="kpi"><b>{{ gate.checks_count }}</b><span>门禁项</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>对照说明综述</h2>
+    <p>{{ output.summary }}</p>
+  </section>
+
+  <section class="card">
+    <h2>三口径分位核算</h2>
+    <table>
+      <thead><tr><th>口径</th><th>样本数</th><th>P25</th><th>P50</th><th>P75</th><th>样本量</th></tr></thead>
+      <tbody>
+      {% for caliber in facts.calibers %}
+        <tr>
+          <td>{{ caliber.label }}</td>
+          <td>{{ caliber.n }}</td>
+          <td>{{ caliber.p25 if caliber.p25 is not none else '-' }}</td>
+          <td>{{ caliber.p50 if caliber.p50 is not none else '-' }}</td>
+          <td>{{ caliber.p75 if caliber.p75 is not none else '-' }}</td>
+          <td>{{ '充足' if caliber.sufficient else '不足' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>样本可比性对照</h2>
+    <table>
+      <thead><tr><th>样本</th><th>可比性说明</th><th>职责原文引文</th></tr></thead>
+      <tbody>
+      {% for item in output.sample_rows %}
+        <tr>
+          <td><code>{{ item.sample_id }}</code></td>
+          <td>{{ item.comparability }}</td>
+          <td>{{ item.quote }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3>排除样本</h3>
+    <table>
+      <thead><tr><th>样本</th><th>不可比原因</th></tr></thead>
+      <tbody>
+      {% for item in output.excluded %}
+        <tr><td><code>{{ item.sample_id }}</code></td><td>{{ item.reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>定位、涨幅与风险</h2>
+    <h3>定位与涨幅空间</h3>
+    {% for item in output.positioning %}<p>· {{ item }}</p>{% endfor %}
+    <h3>风险提示</h3>
+    {% for item in output.risks %}<p>· {{ item }}</p>{% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>待确认清单</h2>
+    {% for item in output.checks %}<p>☐ {{ item }}</p>{% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>门禁明细（{{ gate.checks_count }} 项）</h2>
+    <table>
+      <thead><tr><th>编号</th><th>检查项</th><th>结果</th><th>说明</th></tr></thead>
+      <tbody>
+      {% for check in gate.checks %}
+        <tr>
+          <td><code>{{ check.id }}</code></td>
+          <td>{{ check.name }}</td>
+          <td class="{{ 'ok' if check.ok else 'bad' }}">{{ '通过' if check.ok else '失败' }}</td>
+          <td class="muted">{{ check.detail }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Markdown 成稿</h2>
+    <p><a href="/reports/{{ digests.review_id }}/sheet">下载 Markdown</a> · {{ record.markdown | length }} 字符</p>
+    <pre>{{ record.markdown }}</pre>
+  </section>
+
+  <section class="card">
+    <h2>摘要</h2>
+    <p>输入：<code>{{ digests.input_sha256 }}</code></p>
+    <p>事实：<code>{{ digests.facts_sha256 }}</code></p>
+    <p>成稿：<code>{{ digests.final_sha256 }}</code></p>
+    <p class="muted">城市折算、加权分位、样本量判断与涨幅差由程序计算；确认前会重算摘要，篡改会被拦截。</p>
+  </section>
+</main>
+</body>
+</html>

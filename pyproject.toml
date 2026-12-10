@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "salary_benchmark"
-version = "0.1.0"
-description = "薪酬对标：薪酬数据库工具"
+version = "0.2.0"
+description = "薪酬对标：算分位、看定位的薪酬数据库工具"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Xiaomi" }]
+authors = [{ name = "小米 · 17612850106" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

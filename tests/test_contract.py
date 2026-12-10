@@ -1,6 +1,7 @@
-"""Stage-A contract tests for salary_benchmark."""
+"""Contract tests: sample shape, draft shell and interface wiring."""
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ def test_sample_is_synthetic_and_complete() -> None:
     assert case["case_id"] == "salary-benchmark-synthetic-001"
     assert case["facts"]["synthetic"] is True
     assert case["sources"]
+    assert len(case["facts"]["samples"]) == 12
 
 
 def test_draft_is_model_pending_and_keeps_source_refs() -> None:
@@ -37,8 +39,20 @@ def test_draft_is_model_pending_and_keeps_source_refs() -> None:
     assert len(draft["input_sha256"]) == 64
 
 
+def test_draft_carries_hard_fact_summary() -> None:
+    summary = build_draft(sample())["hard_fact_summary"]
+    assert summary["samples"] == 12
+    assert summary["eligible"] == 9
+    assert summary["excluded"] == 3
+    assert summary["recommended_n"] == 7
+    assert summary["caliber"] == "B-同级跨城折算"
+    assert summary["p50"] == 28.0
+    assert summary["position"] == "低于 P25"
+    assert summary["blocking"] == 0
+
+
 def test_missing_sources_is_rejected() -> None:
-    case = sample()
+    case = copy.deepcopy(sample())
     case["sources"] = []
     try:
         build_draft(case)
@@ -61,7 +75,7 @@ def test_cli_writes_draft(tmp_path: Path) -> None:
 
 
 def test_web_intake_rejects_empty_sources() -> None:
-    case = sample()
+    case = copy.deepcopy(sample())
     case["sources"] = []
     response = client.post("/intake", json=case)
     assert response.status_code == 422

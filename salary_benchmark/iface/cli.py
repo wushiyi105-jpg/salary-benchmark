@@ -9,9 +9,23 @@ import typer
 from rich.console import Console
 
 from salary_benchmark import __version__
-from salary_benchmark.domain.engine import CaseValidationError, build_draft, load_case
+from salary_benchmark.domain.engine import (
+    CaseValidationError,
+    ConfirmedVersionError,
+    EditsRejected,
+    GateFailure,
+    StatementNotFound,
+    apply_edits,
+    build_draft,
+    confirm_statement,
+    load_case,
+    run_statement,
+)
+from salary_benchmark.domain.facts import FactsError
+from salary_benchmark.domain.model import ModelConfigError, ModelOutputError
+from salary_benchmark.domain.store import Store
 
-app = typer.Typer(help="薪酬对标：薪酬数据库工具")
+app = typer.Typer(help="薪酬对标：算分位、看定位，做薪酬数据库而不是招聘渠道")
 console = Console()
 
 
@@ -30,15 +44,123 @@ def intake(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(draft, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     console.print(f"[green]已写出草稿：{out}[/green]")
-    console.print("状态：model_pending（阶段 A，尚未调用模型）")
+    console.print("状态：model_pending（尚未调用模型）")
+
+
+@app.command()
+def run(
+    input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
+    sheet: Annotated[Path | None, typer.Option("--sheet", "-s", dir_okay=False)] = None,
+) -> None:
+    """Call the runtime model, gate the output and persist the statement."""
+    try:
+        case = load_case(input_path)
+        result = run_statement(case, store=Store())
+    except (CaseValidationError, FactsError, json.JSONDecodeError, OSError) as exc:
+        console.print(f"[red]输入无效：{exc}[/red]")
+        raise typer.Exit(2) from exc
+    except ModelConfigError as exc:
+        console.print(f"[red]模型未配置：{exc}[/red]")
+        raise typer.Exit(3) from exc
+    except ModelOutputError as exc:
+        console.print(f"[red]模型输出不合法：{exc}[/red]")
+        raise typer.Exit(4) from exc
+    except GateFailure as exc:
+        console.print(f"[red]门禁未通过：{', '.join(exc.gate['failed'])}[/red]")
+        raise typer.Exit(5) from exc
+    if sheet is not None:
+        sheet.parent.mkdir(parents=True, exist_ok=True)
+        sheet.write_text(result["markdown"], encoding="utf-8")
+    counts = result["facts"]["counts"]
+    recommended = result["facts"]["recommended"]
+    stance = result["facts"]["stance"]
+    console.print(f"[green]对照说明完成：{result['digests']['review_id']}[/green]")
+    console.print(
+        f"样本 {counts['recommended_n']} 条，采用口径 {recommended['label']}，"
+        f"P25 {recommended['p25']} / P50 {recommended['p50']} / "
+        f"P75 {recommended['p75']} 万元，定位 {stance['label']}"
+    )
+    console.print(f"门禁 {result['gate']['checks_count']} 项全部通过")
+
+
+@app.command()
+def show(review_id: Annotated[str, typer.Argument()]) -> None:
+    """Print the stored markdown statement."""
+    stored = Store().get(review_id)
+    if stored is None:
+        console.print(f"[red]未找到对照说明：{review_id}[/red]")
+        raise typer.Exit(1)
+    console.print(stored["markdown"])
+
+
+@app.command()
+def export(
+    review_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out", "-o", dir_okay=False)],
+) -> None:
+    """Export the stored markdown statement to a file."""
+    stored = Store().get(review_id)
+    if stored is None:
+        console.print(f"[red]未找到对照说明：{review_id}[/red]")
+        raise typer.Exit(1)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(stored["markdown"], encoding="utf-8")
+    console.print(f"[green]已导出：{out}[/green]")
+
+
+@app.command()
+def revise(
+    review_id: Annotated[str, typer.Argument()],
+    patch: Annotated[Path, typer.Option("--patch", "-p", exists=True, dir_okay=False)],
+) -> None:
+    """Apply a JSON patch to an unconfirmed statement and re-run the gates."""
+    try:
+        payload = json.loads(patch.read_text(encoding="utf-8"))
+        result = apply_edits(review_id, payload, store=Store())
+    except (StatementNotFound, ConfirmedVersionError, EditsRejected) as exc:
+        console.print(f"[red]无法修订：{exc}[/red]")
+        raise typer.Exit(1) from exc
+    except GateFailure as exc:
+        console.print(f"[red]修订后门禁未通过：{', '.join(exc.gate['failed'])}[/red]")
+        raise typer.Exit(5) from exc
+    console.print(f"[green]新版本：{result['digests']['review_id']}（v{result['version']}）[/green]")
+
+
+@app.command()
+def confirm(review_id: Annotated[str, typer.Argument()]) -> None:
+    """Confirm a statement after verifying its digest."""
+    try:
+        stored = confirm_statement(review_id, store=Store())
+    except StatementNotFound as exc:
+        console.print(f"[red]未找到对照说明：{review_id}[/red]")
+        raise typer.Exit(1) from exc
+    console.print(f"[green]已确认：{stored['review_id']}（v{stored['version']}）[/green]")
+
+
+@app.command()
+def history() -> None:
+    """List stored statements with status and version."""
+    store = Store()
+    records = store.list_statements()
+    if not records:
+        console.print("暂无记录")
+        return
+    for record in records:
+        console.print(
+            f"{record['review_id']} v{record['version']} {record['status']} "
+            f"样本{record['sample_count']} P50={record['p50']} {record['updated_at']}"
+        )
+    summary = store.summary()
+    console.print(f"合计 {summary['statements']} 条，已确认 {summary['confirmed']} 条")
 
 
 @app.command()
 def doctor() -> None:
-    """Report package and sample availability."""
+    """Report package, sample and database availability."""
     sample = Path(__file__).resolve().parents[2] / "examples" / "salary-benchmark-case.json"
     console.print(f"package=salary_benchmark version={__version__}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")
+    console.print(f"db={Store().path}")
     if not sample.exists():
         raise typer.Exit(1)
 
