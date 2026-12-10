@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-22-xinchou-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-22-salary-benchmark-20261210`。
 
 ## 必读
 
@@ -10,8 +10,8 @@
 
 ## 工程入口
 
-- CLI：`python -m xinchou intake --input examples/xinchou-case.json`
-- Web：`uvicorn xinchou.iface.web:app`
+- CLI：`python -m salary_benchmark intake --input examples/salary-benchmark-case.json`
+- Web：`uvicorn salary_benchmark.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

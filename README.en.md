@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m xinchou intake --input examples/xinchou-case.json --out draft.json
-uvicorn xinchou.iface.web:app --reload
+python -m salary_benchmark intake --input examples/salary-benchmark-case.json --out draft.json
+uvicorn salary_benchmark.iface.web:app --reload
 ```
 
 ## Author
