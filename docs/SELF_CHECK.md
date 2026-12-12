@@ -8,7 +8,7 @@
 | BYOK | 10 | SQLite 单行、nonce 封印、末四位、Web/CLI 共用 | 10 |
 | 可靠性设计 | 15 | 20 门禁、tool-or-final、四层摘要、确认重放、防篡改 409 | 15 |
 | 文档 | 10 | README、AI_CAPABILITIES、PAGES、SELF_CHECK、CHANGELOG | 9 |
-| 工程与测试 | 10 | 103 例双版本 CI、ruff、合成与 agent 证据 | 9 |
+| 工程与测试 | 10 | 104 例双版本 CI、ruff、合成与 agent 证据 | 9 |
 | 差异化 | 5 | 分位程序算、模型只解释可比性；引文必须取自样本职责原文 | 5 |
 | 合计 | 100 | | 98 |
 
