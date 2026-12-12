@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">可靠性</p>
+  <h1>为什么这份分位说明可以核对</h1>
+  <p class="lede">样本剔除、城市折算、口径选择与分位都由程序生成；模型只能解释，不能改数字。</p>
+</section>
+<section class="grid three">
+  <article class="card"><h2>门禁</h2><p>{{ gate_checks }} 项检查覆盖结构、数字一致、样本选择、口径、定位、风险、禁用词与来源。</p></article>
+  <article class="card"><h2>摘要</h2><p>输入、事实、计划、终稿各自 SHA256；任何一层变化都会让复核编号失效。</p></article>
+  <article class="card"><h2>确认</h2><p>确认前重算事实、重放工具、重跑门禁；不一致直接拒绝，不静默放行。</p></article>
+</section>
+<section class="card">
+  <h2>明确边界</h2>
+  <p>不承诺涨薪或录用；分位只作薪酬沟通参考，最终以企业薪酬制度与授权薪酬库为准。旧样本必须在核对点提示更新。</p>
+</section>
+{% endblock %}

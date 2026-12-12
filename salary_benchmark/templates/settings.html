@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">设置 · BYOK</p>
+  <h1>用你自己的模型 Key</h1>
+  <p class="lede">Key 只存在本机 SQLite，单行、nonce 封印、界面只显示末四位；页面保存后 Web 与 CLI 同时生效。</p>
+</section>
+<section class="grid two">
+  <article class="card">
+    <label for="base-url">接口地址</label>
+    <input id="base-url" placeholder="https://api.example.com/v1" autocomplete="off">
+    <label for="model-name">模型名</label>
+    <input id="model-name" placeholder="glm-4.6" autocomplete="off">
+    <label for="api-key">API Key</label>
+    <input id="api-key" type="password" placeholder="仅首次或更换时填写" autocomplete="off">
+    <div class="inline">
+      <button class="button primary" id="save-settings" type="button">保存</button>
+      <button class="button" id="probe-settings" type="button">试连通</button>
+      <button class="button" id="clear-key" type="button">清除 Key</button>
+    </div>
+    <div id="settings-msg" class="muted"></div>
+  </article>
+  <article class="card">
+    <h2>当前状态</h2>
+    <div id="settings-view" class="empty"><p class="muted">加载中…</p></div>
+  </article>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/settings.js"></script>{% endblock %}

@@ -6,10 +6,18 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from salary_benchmark import __version__
+from salary_benchmark.domain.ai_settings import (
+    apply_env,
+    clear_key,
+    probe_saved,
+    save_settings,
+    settings_view,
+)
 from salary_benchmark.domain.engine import (
     CaseValidationError,
     ConfirmedVersionError,
@@ -19,7 +27,9 @@ from salary_benchmark.domain.engine import (
     TamperError,
     apply_edits,
     build_draft,
+    build_facts,
     confirm_statement,
+    run_agent_card,
     run_statement,
 )
 from salary_benchmark.domain.facts import FactsError
@@ -29,13 +39,16 @@ from salary_benchmark.domain.model import (
     ModelOutputError,
     ModelTimeout,
 )
+from salary_benchmark.domain.plan import PlanError
 from salary_benchmark.domain.spec import DIFFERENCE, GATE_CHECKS
 from salary_benchmark.domain.store import Store
+from salary_benchmark.domain.tools import ToolRegistry
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = Path(__file__).resolve().parents[2]
 app = FastAPI(title="薪酬对标", version=__version__)
 templates = Jinja2Templates(directory=str(ROOT / "templates"))
+app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 
 
 def _record_json(record: dict[str, Any]) -> dict[str, Any]:
@@ -62,9 +75,10 @@ def index(request: Request) -> HTMLResponse:
     summary = store.summary()
     return templates.TemplateResponse(
         request=request,
-        name="index.html",
+        name="landing.html",
         context={
             "title": "薪酬对标",
+            "version": __version__,
             "difference": DIFFERENCE,
             "model_task": "结合岗位职责与核算分位解释可比性并选择对标样本",
             "artifact": "薪酬分位对照说明",
@@ -141,13 +155,15 @@ def statement_page(request: Request, review_id: str) -> HTMLResponse:
     payload = record["payload"]
     return templates.TemplateResponse(
         request=request,
-        name="card.html",
+        name="detail.html",
         context={
-            "title": "对照说明详情",
+            "title": f"对照说明 {review_id}",
+            "version": __version__,
             "record": record,
             "output": payload["output"],
             "facts": payload["facts"],
             "gate": payload["gate"],
+            "plan": payload.get("plan") or {},
             "digests": payload["digests"],
         },
     )
@@ -203,6 +219,144 @@ def confirm(review_id: str) -> dict[str, Any]:
         "status": record["status"],
         "digests": record["payload"]["digests"],
     }
+
+
+@app.get("/workbench", response_class=HTMLResponse)
+def workbench(request: Request) -> HTMLResponse:
+    sample = (REPO_ROOT / "examples" / "salary-benchmark-case.json").read_text(encoding="utf-8")
+    return templates.TemplateResponse(
+        request=request,
+        name="workbench.html",
+        context={
+            "title": "工作台 · 薪酬对标",
+            "version": __version__,
+            "sample": sample,
+            "gate_checks": GATE_CHECKS,
+        },
+    )
+
+
+@app.get("/method", response_class=HTMLResponse)
+def method(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="method.html",
+        context={"title": "方法 · 薪酬对标", "version": __version__, "gate_checks": GATE_CHECKS},
+    )
+
+
+@app.get("/assistant", response_class=HTMLResponse)
+def assistant(request: Request) -> HTMLResponse:
+    case = json.loads(
+        (REPO_ROOT / "examples" / "salary-benchmark-case.json").read_text(encoding="utf-8")
+    )
+    facts = build_facts(case)
+    refs = [
+        {"name": item["name"].strip(), "version": item["version"].strip()}
+        for item in case["sources"]
+    ]
+    tools = ToolRegistry(facts, refs).describe()
+    return templates.TemplateResponse(
+        request=request,
+        name="assistant.html",
+        context={"title": "模型助手 · 薪酬对标", "version": __version__, "tools": tools},
+    )
+
+
+@app.get("/about", response_class=HTMLResponse)
+def about(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="about.html",
+        context={"title": "可靠性 · 薪酬对标", "version": __version__, "gate_checks": GATE_CHECKS},
+    )
+
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="settings.html",
+        context={"title": "设置 · 薪酬对标", "version": __version__},
+    )
+
+
+@app.get("/api/settings")
+def get_settings() -> dict[str, Any]:
+    return settings_view()
+
+
+@app.post("/api/settings")
+def post_settings(body: dict[str, Any]) -> dict[str, Any]:
+    base_url = str(body.get("base_url", "")).strip()
+    model = str(body.get("model", "")).strip()
+    if not base_url or not model:
+        raise HTTPException(status_code=422, detail="base_url and model are required")
+    raw_key = body.get("api_key")
+    key = str(raw_key).strip() if isinstance(raw_key, str) and raw_key.strip() else None
+    return save_settings(base_url, model, key)
+
+
+@app.delete("/api/settings")
+def delete_settings() -> dict[str, Any]:
+    return clear_key()
+
+
+@app.post("/api/settings/probe")
+def probe_settings() -> dict[str, Any]:
+    try:
+        return probe_saved()
+    except ModelConfigError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (ModelTimeout, ModelHTTPError, ModelOutputError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/agent/reports")
+def create_agent_report(case: dict[str, Any]) -> dict[str, Any]:
+    apply_env()
+    try:
+        result = run_agent_card(case, store=Store())
+    except (CaseValidationError, FactsError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ModelConfigError as exc:
+        raise HTTPException(status_code=503, detail=f"model not configured: {exc}") from exc
+    except ModelOutputError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except (ModelTimeout, ModelHTTPError) as exc:
+        raise HTTPException(status_code=502, detail=f"model call failed: {exc}") from exc
+    except PlanError as exc:
+        raise HTTPException(status_code=409, detail=f"plan error: {exc}") from exc
+    except GateFailure as exc:
+        raise HTTPException(
+            status_code=409, detail={"message": "gate failed", "failed": exc.gate["failed"]}
+        ) from exc
+    plan = result["record"]["payload"].get("plan") or {}
+    return {
+        "review_id": result["digests"]["review_id"],
+        "status": result["status"],
+        "version": result["version"],
+        "gate": result["gate"],
+        "digests": result["digests"],
+        "facts": {"counts": result["facts"]["counts"]},
+        "agent_plan": {
+            "step_count": plan.get("step_count"),
+            "tool_calls": plan.get("tool_calls"),
+            "tools": plan.get("tools", []),
+        },
+        "http_requests": result.get("http_requests"),
+    }
+
+
+@app.post("/reports/{review_id}/confirm-page")
+def confirm_page(review_id: str) -> RedirectResponse:
+    try:
+        confirm_statement(review_id, store=Store())
+    except StatementNotFound as exc:
+        raise HTTPException(status_code=404, detail="statement not found") from exc
+    except TamperError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return RedirectResponse(url=f"/reports/{review_id}/page", status_code=303)
 
 
 @app.get("/sample")

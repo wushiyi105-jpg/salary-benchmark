@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">模型助手</p>
+  <h1>模型到底做了什么</h1>
+  <p class="lede">它不能直接报分位，必须先调用只读工具读取样本与口径，再提交受门禁约束的说明。</p>
+</section>
+<section class="grid two">
+  <article class="card">
+    <h2>可调用证据</h2>
+    <ul>{% for tool in tools %}<li><b>{{ tool.name }}</b>：{{ tool.description }}</li>{% endfor %}</ul>
+  </article>
+  <article class="card">
+    <h2>协议</h2>
+    <p>每步只允许一个 JSON：调用工具或提交终稿；最多 5 步。终稿前至少两个不同工具成功；终稿立即跑 {{ gate_checks }} 项门禁。</p>
+    <p>确认时按案例重算事实、重放全部工具观察与 SHA、重跑门禁，任一不符返回 409。</p>
+  </article>
+</section>
+{% endblock %}

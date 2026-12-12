@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <p class="eyebrow">工作台</p>
+    <h1>输入岗位与样本，模型先查证据再出对标说明</h1>
+  </div>
+  <span class="badge">{{ gate_checks }} 项门禁</span>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <label for="case-json">案例 JSON</label>
+    <textarea id="case-json" rows="18" spellcheck="false">{{ sample }}</textarea>
+    <div class="inline">
+      <button class="button" id="load-sample" type="button">载入样例</button>
+      <button class="button primary" id="run-agent" type="button">让模型开始对标</button>
+    </div>
+    <p class="muted">模型至少读取两个不同证据工具，才会被允许提交终稿。</p>
+    <div id="error" class="error hidden"></div>
+  </article>
+  <article class="card">
+    <div class="section-head"><h2>结果</h2><span class="badge muted" id="result-badge">待运行</span></div>
+    <div id="review-result" class="empty">
+      <p class="muted">运行后显示复核编号、样本/可用/剔除计数、推荐口径样本量与问题码。</p>
+    </div>
+    <div id="plan-summary"></div>
+  </article>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/workbench.js"></script>{% endblock %}

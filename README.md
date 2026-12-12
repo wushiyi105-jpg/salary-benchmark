@@ -5,9 +5,17 @@
 
 ## 当前阶段
 
-阶段 B：运行时模型核心路径已接入。城市系数、样本折算、三口径加权分位、当前定位与涨幅差全部由
-程序确定性计算；模型只解释每个样本的可比性、说明排除原因、组织定位叙述并给出待确认动作。
-模型输出必须通过 20 项门禁才能落库为正式对象。
+阶段 C：运行时模型真实参与核心任务。城市系数、样本折算、三口径加权分位、当前定位与涨幅差全部由
+程序确定性计算；模型先通过 7 个只读工具取证，再逐样本解释可比性、说明排除原因、组织定位叙述并
+给出待确认动作。每个工具观察落 SHA，计划与轨迹入库，输出必须通过 20 项门禁才能落库为正式对象。
+
+## 领取与执行
+
+- CLI：`python -m salary_benchmark agent -i examples/salary-benchmark-case.json -s out/statement.md`
+- Web：工作台一键运行或 `POST /agent/reports`
+- 流程：`salary_overview` → 按需 `target_detail` / `caliber_detail` / `sample_detail` /
+  `stance_detail` / `problem_detail` / `source_lookup` → final；步数上限 5，终稿前至少两个不同工具成功。
+- BYOK：`python -m salary_benchmark settings-set --base-url … --model … --api-key …`，或 Web `/settings`。
 
 ## 核心模型任务
 
@@ -57,11 +65,18 @@ python -m salary_benchmark revise SB-XXXXXXXXXXXX -p patch.json
 python -m salary_benchmark confirm SB-XXXXXXXXXXXX
 python -m salary_benchmark history
 python -m salary_benchmark doctor
+
+# 4) agent 领取与 BYOK
+python -m salary_benchmark agent -i examples/salary-benchmark-case.json -s out/statement.md
+python -m salary_benchmark settings-set --base-url https://api.example.com/v1 --model model-name --api-key sk-xxx
+python -m salary_benchmark settings-show|settings-probe|settings-clear
 ```
 
-Web：`uvicorn salary_benchmark.iface.web:app --reload`，端点 `GET /`、`POST /intake`、
-`POST /reports`、`GET /reports`、`GET /reports/{id}`、`GET /reports/{id}/page`、
-`GET /reports/{id}/sheet`、`POST /reports/{id}/edits`、`POST /reports/{id}/confirm`、
+Web：`uvicorn salary_benchmark.iface.web:app --reload`。页面 `GET /`、`/workbench`、`/method`、
+`/assistant`、`/settings`、`/about`、`/reports/{id}/page`；接口 `POST /intake`、`POST /reports`、
+`POST /agent/reports`、`GET /api/settings`、`POST /api/settings`、`DELETE /api/settings`、
+`POST /api/settings/probe`、`GET /reports`、`GET /reports/{id}`、`GET /reports/{id}/sheet`、
+`POST /reports/{id}/edits`、`POST /reports/{id}/confirm`、`POST /reports/{id}/confirm-page`、
 `GET /sample`、`GET /healthz`。
 
 ## 样例结果（合成数据）
@@ -75,12 +90,14 @@ Web：`uvicorn salary_benchmark.iface.web:app --reload`，端点 `GET /`、`POST
 
 ```text
 salary_benchmark/
-  domain/       spec 常量、facts 硬算、model 传输、gate 门禁、render 成稿、store 存储、engine 编排
+  domain/       spec 常量、facts 硬算、model 传输、gate 门禁、tools 只读取证、plan 计划校验、
+                ai_settings BYOK、render 成稿、store 存储、engine 编排
   iface/        Typer CLI / FastAPI Web
-  templates/    工作台与详情页
+  templates/    落地、工作台、方法、助手、设置、可靠性、详情
+  static/       样式与工作台/设置脚本
 examples/       合成输入
-docs/           商用标准、AI 能力边界、构建状态
-tests/          契约、事实、模型、门禁、端到端
+docs/           商用标准、AI 能力边界、页面清单、85 分自检、构建状态、截图
+tests/          契约、事实、模型、门禁、端到端、agent 循环
 ```
 
 ## 开发边界

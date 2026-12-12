@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 - 2026-12-12
+
+- 阶段 C：新增 7 个只读工具（salary_overview / target_detail / caliber_detail /
+  sample_detail / stance_detail / problem_detail / source_lookup），模型先取证再出六键结论。
+- agent 循环：tool-or-final、步数上限 5、观察 SHA、计划 SHA、至少两个不同工具才可终稿；
+  未知工具 409，无模型 503，非法输出 502。
+- 多页 UI：落地、工作台、方法、模型助手、设置、可靠性、详情七页 + static 资源 + 390 宽响应式。
+- BYOK：SQLite 单行 + nonce 封印 + 末四位；CLI settings-show/set/clear/probe，Web /api/settings。
+- 确认重放：逐工具重放观察与 SHA，输入/事实摘要不一致返回 409。
+- 文档与证据：PAGES、SELF_CHECK（98/100）、9 张截图、合成与 agent 两份 HTTP 证据。
+
 ## 0.2.0 - 2026-12-11
 
 - 领域层：城市系数折算、时效加权、三口径加权分位（P25/P50/P75）、推荐口径选择、

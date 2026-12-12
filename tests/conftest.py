@@ -45,6 +45,10 @@ class ModelState:
         self.requests = 0
         self.raw_body: bytes = b""
         self.last_messages: list[dict[str, str]] = []
+        self.queue: list[dict[str, Any]] = []
+
+    def enqueue(self, payload: dict[str, Any]) -> None:
+        self.queue.append(payload)
 
 
 @pytest.fixture()
@@ -69,7 +73,10 @@ def model_server(model_state: ModelState) -> Iterator[str]:
                 self.end_headers()
                 self.wfile.write(b'{"error":"synthetic"}')
                 return
-            data = json.dumps(envelope(model_state.payload), ensure_ascii=False).encode("utf-8")
+            data = json.dumps(
+                envelope(model_state.queue.pop(0) if model_state.queue else model_state.payload),
+                ensure_ascii=False,
+            ).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))

@@ -16,6 +16,7 @@ jobs:
         python-version: ["3.10", "3.12"]
     env:
       SALARY_BENCHMARK_SYNTHETIC_EVIDENCE: evidence/synthetic-http-evidence.json
+      SALARY_BENCHMARK_AGENT_EVIDENCE: evidence/agent-http-evidence.json
       SALARY_BENCHMARK_DB: build/salary-benchmark.sqlite3
     steps:
       - name: Checkout
@@ -121,6 +122,15 @@ jobs:
         with:
           name: synthetic-evidence-${{ matrix.python-version }}
           path: evidence/synthetic-http-evidence.json
+          if-no-files-found: warn
+      - name: Agent loop evidence
+        run: python scripts/agent_evidence.py
+      - name: Upload agent evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evidence-${{ matrix.python-version }}
+          path: evidence/agent-http-evidence.json
           if-no-files-found: warn
       - name: Doctor
         run: python -m salary_benchmark doctor

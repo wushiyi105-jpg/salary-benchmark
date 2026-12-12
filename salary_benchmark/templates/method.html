@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">方法</p>
+  <h1>先定口径，再算分位</h1>
+  <p class="lede">顺序不可颠倒：程序先剔无效样本并选口径，模型只在可用样本里解释可比性。</p>
+</section>
+<section class="grid three">
+  <article class="card"><h2>1. 样本剔除</h2><p>职级跨两级、超过 365 天、年包越界、岗位族不符的样本直接剔除；超 180 天降权。</p></article>
+  <article class="card"><h2>2. 口径选择</h2><p>A 同城同级优先；样本不足 5 条时退到 B 同级跨城折算，再退到 C 邻级跨城折算。</p></article>
+  <article class="card"><h2>3. 分位定位</h2><p>按可用样本加权算 P25/P50/P75，再把当前年包定位到低于 P25、P25-P50、P50-P75、高于 P75。</p></article>
+</section>
+<section class="card">
+  <h2>阻断与提醒</h2>
+  <p>城市系数缺失、三口径都无样本属阻断，必须在风险里逐条回应；口径样本不足、年包口径不一致、低于/高于分位、样本待更新属提醒。</p>
+  <p class="muted">共 {{ gate_checks }} 项门禁，覆盖结构、数字、样本选择、口径、定位、风险、禁用词与来源。</p>
+</section>
+{% endblock %}

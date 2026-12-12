@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">薪酬数据库 · 分位对标</p>
+  <h1>先算清分位，<br>再解释对标是否可比。</h1>
+  <p class="lede">
+    城市系数折算、样本时效权重、三口径 A/B/C 选择与 P25/P50/P75 由程序确定；
+    模型只在可用样本里解释可比性、挑选对标样本并回应口径与涨幅风险。
+  </p>
+  <div class="inline">
+    <a class="button primary" href="/workbench">开始对标</a>
+    <a class="button" href="/method">看核算口径</a>
+  </div>
+</section>
+
+<section class="grid three">
+  <article class="card">
+    <h2>程序先算</h2>
+    <p>{{ gate_checks }} 项门禁锁死样本集、分位、定位与剔除清单，模型改不动数字。</p>
+  </article>
+  <article class="card">
+    <h2>证据可回放</h2>
+    <p>每个只读工具观察都带 SHA256；确认时逐工具重放，任何改动直接 409。</p>
+  </article>
+  <article class="card">
+    <h2>口径可核对</h2>
+    <p>推荐口径、样本量、定位与口径不一致风险全部落到成稿，确认后才算定稿。</p>
+  </article>
+</section>
+
+<section class="card">
+  <div class="section-head">
+    <h2>已生成的对照说明</h2>
+    <span class="badge">{{ summary.statements }} 份</span>
+  </div>
+  {% if records %}
+  <table>
+    <thead><tr><th>编号</th><th>状态</th><th>样本</th><th>P50</th><th>版本</th><th></th></tr></thead>
+    <tbody>
+      {% for row in records %}
+      <tr>
+        <td>{{ row.review_id }}</td>
+        <td>{{ row.status }}</td>
+        <td>{{ row.sample_count }}</td>
+        <td>{{ row.p50 }}</td>
+        <td>v{{ row.version }}</td>
+        <td><a href="/reports/{{ row.review_id }}/page">打开</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">还没有对照说明。去工作台粘贴样例，模型会先查证据再给结论。</p>
+  {% endif %}
+</section>
+{% endblock %}

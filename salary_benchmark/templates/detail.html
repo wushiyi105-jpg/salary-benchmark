@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <p class="eyebrow">对照说明 · {{ record.review_id }}</p>
+    <h1>{{ output.summary[:40] }}…</h1>
+  </div>
+  <span class="badge">{{ record.status }} · v{{ record.version }}</span>
+</section>
+
+<section class="card">
+  <h2>结论摘要</h2>
+  <p>{{ output.summary }}</p>
+  <div class="grid three">
+    <div><b>样本 / 可用 / 剔除</b><p>{{ facts.counts.samples }} / {{ facts.counts.eligible }} / {{ facts.counts.excluded }}</p></div>
+    <div><b>推荐口径</b><p>{{ facts.recommended.label }}（{{ facts.recommended.n }} 条）</p></div>
+    <div><b>定位</b><p>{{ facts.stance.label }}</p></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>对标样本与可比性</h2>
+  <table>
+    <thead><tr><th>样本</th><th>可比性</th><th>职责原文</th></tr></thead>
+    <tbody>
+    {% for row in output.sample_rows %}
+      <tr><td>{{ row.sample_id }}</td><td>{{ row.comparability }}</td><td>{{ row.quote }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>定位与分位</h2>
+  <ul>{% for item in output.positioning %}<li>{{ item }}</li>{% endfor %}</ul>
+  <p class="muted">P25 {{ facts.recommended.p25 }} / P50 {{ facts.recommended.p50 }} / P75 {{ facts.recommended.p75 }} 万元。</p>
+</section>
+
+<section class="card">
+  <h2>剔除样本与原因</h2>
+  <table>
+    <thead><tr><th>样本</th><th>原因</th></tr></thead>
+    <tbody>
+    {% for row in output.excluded %}
+      <tr><td>{{ row.sample_id }}</td><td>{{ row.reason }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <h2>风险</h2>
+    <ul>{% for item in output.risks %}<li>{{ item }}</li>{% endfor %}</ul>
+  </article>
+  <article class="card">
+    <h2>确认前核对</h2>
+    <ul>{% for item in output.checks %}<li>{{ item }}</li>{% endfor %}</ul>
+  </article>
+</section>
+
+<section class="card">
+  <h2>程序判定与证据</h2>
+  <p class="muted">{{ plan.explanation or "本稿由直连生成，无工具轨迹。" }}</p>
+  <table>
+    <thead><tr><th>问题码</th><th>严重度</th><th>细节</th></tr></thead>
+    <tbody>
+    {% for row in facts.problems %}
+      <tr><td>{{ row.code }}</td><td>{{ row.severity }}</td><td>{{ row.detail }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="result-line"><b>输入</b><span>{{ digests.input_sha256 }}</span></div>
+  <div class="result-line"><b>事实</b><span>{{ digests.facts_sha256 }}</span></div>
+  <div class="result-line"><b>终稿</b><span>{{ digests.final_sha256 }}</span></div>
+  {% if digests.plan_sha256 %}<div class="result-line"><b>计划</b><span>{{ digests.plan_sha256 }}</span></div>{% endif %}
+  <div class="inline">
+    <form method="post" action="/reports/{{ record.review_id }}/confirm-page"><button class="button primary" type="submit">确认定稿</button></form>
+  </div>
+</section>
+{% endblock %}
