@@ -26,4 +26,4 @@ uvicorn salary_benchmark.iface.web:app --reload
 
 ## Author
 
-Xiaomi · GitHub @wushiyi105-jpg · 17612850106
+Arabella Windsor · GitHub @wushiyi105-jpg · BeatrizHeinbach@outlook.com

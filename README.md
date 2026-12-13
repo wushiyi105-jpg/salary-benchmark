@@ -109,4 +109,4 @@ tests/          契约、事实、模型、门禁、端到端、agent 循环
 
 ## 作者
 
-小米 · GitHub @wushiyi105-jpg · 17612850106
+Arabella Windsor · GitHub @wushiyi105-jpg · BeatrizHeinbach@outlook.com
