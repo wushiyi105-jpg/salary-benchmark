@@ -15,7 +15,10 @@
 - Web：工作台一键运行或 `POST /agent/reports`
 - 流程：`salary_overview` → 按需 `target_detail` / `caliber_detail` / `sample_detail` /
   `stance_detail` / `problem_detail` / `source_lookup` → final；步数上限 5，终稿前至少两个不同工具成功。
-- BYOK：`python -m salary_benchmark settings-set --base-url … --model … --api-key …`，或 Web `/settings`。
+- BYOK：`python -m salary_benchmark settings-set --base-url … --model … --api-key …`，或 Web `/settings`；
+  每次调用逐字段解析，外部非空 `LLM_*` 优先，SQLite 保存值回退；空 Key 不发 `Authorization`。
+- 可信确认：确认/编辑前从原始 case 重建完整 facts、门禁和 Markdown，绑定原模型稿、模型输出、
+  编辑前态与逐字段日志；Agent 计划按记录轨迹逐步重放，篡改返回 409。
 
 ## 核心模型任务
 
@@ -97,7 +100,7 @@ salary_benchmark/
   static/       样式与工作台/设置脚本
 examples/       合成输入
 docs/           商用标准、AI 能力边界、页面清单、85 分自检、构建状态、截图
-tests/          契约、事实、模型、门禁、端到端、agent 循环
+tests/          契约、事实、模型、门禁、端到端、agent 循环、加固与实际产物证据
 ```
 
 ## 开发边界

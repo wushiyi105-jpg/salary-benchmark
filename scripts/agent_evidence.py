@@ -38,22 +38,35 @@ STEPS = [
     {"action": "final", "output": OUTPUT, "reason": "组织分位结论"},
 ]
 COUNT = {"n": 0}
+REQUESTS: list[dict[str, object]] = []
+RESPONSES: list[dict[str, object]] = []
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
-        self.rfile.read(int(self.headers["Content-Length"]))
+        raw = self.rfile.read(int(self.headers["Content-Length"]))
+        body = json.loads(raw.decode("utf-8"))
         step = STEPS[min(COUNT["n"], len(STEPS) - 1)]
         COUNT["n"] += 1
-        body = json.dumps(
-            {"choices": [{"message": {"content": json.dumps(step, ensure_ascii=False)}}]},
-            ensure_ascii=False,
-        ).encode()
+        response = {"choices": [{"message": {"content": json.dumps(step, ensure_ascii=False)}}]}
+        REQUESTS.append(
+            {
+                "path": self.path,
+                "headers": {
+                    key.lower(): value
+                    for key, value in self.headers.items()
+                    if key.lower() in {"authorization", "content-type"}
+                },
+                "body": body,
+            }
+        )
+        RESPONSES.append(response)
+        encoded = json.dumps(response, ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(len(encoded)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(encoded)
 
     def log_message(self, *_args: object) -> None:
         return
@@ -83,16 +96,25 @@ try:
         "synthetic": True,
         "review_id": result["digests"]["review_id"],
         "model_run_status": result["status"],
-        "http_requests": len(STEPS),
+        "http_requests": len(REQUESTS),
+        "requests": REQUESTS,
+        "responses": RESPONSES,
         "tool_calls": plan["tool_calls"],
         "step_count": plan["step_count"],
         "tools": plan["tools"],
+        "plan": plan,
+        "output": result["output"],
+        "original_output_sha256": result["digests"]["original_output_sha256"],
+        "model_output_sha256": result["digests"]["model_output_sha256"],
         "plan_sha256": result["digests"]["plan_sha256"],
         "final_sha256": result["digests"]["final_sha256"],
+        "markdown_sha256": result["digests"]["markdown_sha256"],
         "gate_passed": result["gate"]["passed"],
         "gate_checks": result["gate"]["checks_count"],
+        "gate": result["gate"],
         "counts": result["facts"]["counts"],
         "sheet_bytes": len(result["markdown"].encode("utf-8")),
+        "markdown": result["markdown"],
     }
     target.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"review_id": evidence["review_id"], "plan_sha256": evidence["plan_sha256"]}))

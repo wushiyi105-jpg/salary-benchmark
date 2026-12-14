@@ -10,7 +10,6 @@ from rich.console import Console
 
 from salary_benchmark import __version__
 from salary_benchmark.domain.ai_settings import (
-    apply_env,
     clear_key,
     probe_saved,
     save_settings,
@@ -67,7 +66,6 @@ def run(
     sheet: Annotated[Path | None, typer.Option("--sheet", "-s", dir_okay=False)] = None,
 ) -> None:
     """Call the runtime model, gate the output and persist the statement."""
-    apply_env()
     try:
         case = load_case(input_path)
         result = run_statement(case, store=Store())
@@ -104,7 +102,6 @@ def agent(
     sheet: Annotated[Path | None, typer.Option("--sheet", "-s", dir_okay=False)] = None,
 ) -> None:
     """Let the runtime model read evidence tools first, then submit the statement."""
-    apply_env()
     try:
         case = load_case(input_path)
         result = run_agent_card(case, store=Store())

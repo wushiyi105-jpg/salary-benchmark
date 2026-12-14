@@ -17,6 +17,7 @@ jobs:
     env:
       SALARY_BENCHMARK_SYNTHETIC_EVIDENCE: evidence/synthetic-http-evidence.json
       SALARY_BENCHMARK_AGENT_EVIDENCE: evidence/agent-http-evidence.json
+      SALARY_BENCHMARK_TEST_EVIDENCE: evidence/test-evidence
       SALARY_BENCHMARK_DB: build/salary-benchmark.sqlite3
     steps:
       - name: Checkout
@@ -35,6 +36,42 @@ jobs:
         run: python -m compileall -q salary_benchmark
       - name: Tests
         run: pytest -q --junitxml=junit.xml
+      - name: Agent evidence
+        run: python scripts/agent_evidence.py
+      - name: Verify test evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("evidence/test-evidence")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          verify = json.loads((root / "manifest-verification.json").read_text(encoding="utf-8"))
+          tamper = json.loads((root / "tamper.json").read_text(encoding="utf-8"))
+          base_a = json.loads((root / "base-a-review.json").read_text(encoding="utf-8"))
+          base_b = json.loads((root / "base-b-review.json").read_text(encoding="utf-8"))
+          agent = json.loads((root / "agent-review.json").read_text(encoding="utf-8"))
+          edited = json.loads((root / "edit-review.json").read_text(encoding="utf-8"))
+          confirmed = json.loads((root / "confirm-review.json").read_text(encoding="utf-8"))
+          live = json.loads((root / "live-byok.json").read_text(encoding="utf-8"))
+          assert manifest["file_count"] == 15
+          assert verify["all_ok"] is True and verify["mismatches"] == []
+          assert tamper["detected"] is True and tamper["mismatches"] == 1
+          assert base_a["digests"]["final_sha256"] != base_b["digests"]["final_sha256"]
+          assert base_a["gate"]["passed"] is True and base_b["gate"]["passed"] is True
+          assert agent["stage"] == "agent"
+          assert agent["record"]["payload"]["plan"]["step_count"] == 4
+          failed = [item for item in agent["record"]["payload"]["plan"]["trace"] if not item["ok"]]
+          assert failed and "ToolArgumentError" in failed[0]["error"]
+          assert edited["stage"] == "agent" and edited["edited"] is True
+          assert edited["edits"][0]["before"] != edited["edits"][0]["after"]
+          assert confirmed["status"] == "confirmed"
+          assert live["saved_a_uses_key_a"] is True
+          assert live["saved_b_uses_key_b"] is True
+          assert live["clear_sends_no_bearer"] is True
+          assert live["environment_overrides_saved_base"] is True
+          assert live["environment_key_is_used"] is True
+          print("test evidence ok", manifest["total_bytes"])
+          PY
       - name: Verify synthetic evidence
         run: |
           python - <<'PY'
@@ -123,14 +160,19 @@ jobs:
           name: synthetic-evidence-${{ matrix.python-version }}
           path: evidence/synthetic-http-evidence.json
           if-no-files-found: warn
-      - name: Agent loop evidence
-        run: python scripts/agent_evidence.py
       - name: Upload agent evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: agent-evidence-${{ matrix.python-version }}
           path: evidence/agent-http-evidence.json
+          if-no-files-found: warn
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence-${{ matrix.python-version }}
+          path: evidence/test-evidence/
           if-no-files-found: warn
       - name: Doctor
         run: python -m salary_benchmark doctor

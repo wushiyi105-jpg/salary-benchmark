@@ -34,7 +34,7 @@
 <body>
 <main>
   <section class="card">
-    <span class="tag">薪酬分位对照说明 · {{ record.status }} · v{{ record.version }}</span>
+    <span class="tag">薪酬分位对照说明 · {{ record.status }} · v{{ record.version }} · {{ stage }}{% if edited %} · 已编辑 {{ edit_log|length }} 次{% endif %}</span>
     <h1>对照说明详情 · {{ digests.review_id }} · 薪酬对标</h1>
     <p>目标岗位 {{ facts.target.title }}（{{ facts.target.position_id }}）·
       {{ facts.target.job_family }} · {{ facts.target.level }} · {{ facts.target.city }}，
@@ -136,7 +136,11 @@
     <h2>摘要</h2>
     <p>输入：<code>{{ digests.input_sha256 }}</code></p>
     <p>事实：<code>{{ digests.facts_sha256 }}</code></p>
+    {% if digests.original_output_sha256 %}<p>原模型稿：<code>{{ digests.original_output_sha256 }}</code></p>{% endif %}
+    {% if digests.model_output_sha256 %}<p>模型输出：<code>{{ digests.model_output_sha256 }}</code></p>{% endif %}
     <p>成稿：<code>{{ digests.final_sha256 }}</code></p>
+    {% if digests.markdown_sha256 %}<p>Markdown：<code>{{ digests.markdown_sha256 }}</code></p>{% endif %}
+    <p>阶段：<code>{{ stage }}</code> · 编辑：<code>{{ "是" if edited else "否" }}</code>{% if edited %}（{{ edit_log|length }} 次）{% endif %}</p>
     <p class="muted">城市折算、加权分位、样本量判断与涨幅差由程序计算；确认前会重算摘要，篡改会被拦截。</p>
   </section>
 </main>

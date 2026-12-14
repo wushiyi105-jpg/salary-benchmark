@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from salary_benchmark.domain.ai_settings import effective_config
 from salary_benchmark.domain.facts import build_facts
 from salary_benchmark.domain.model import (
     HttpTransport,
@@ -87,19 +88,21 @@ def test_parse_output_allows_empty_excluded() -> None:
     assert parse_output(payload)["excluded"] == []
 
 
-def test_config_requires_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_config_requires_saved_or_env(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SALARY_BENCHMARK_DB", str(tmp_path / "settings.sqlite3"))
     monkeypatch.delenv("LLM_BASE_URL", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
     with pytest.raises(ModelConfigError):
-        ModelConfig.from_env()
+        effective_config()
 
 
-def test_config_rejects_bad_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_config_rejects_bad_timeout(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SALARY_BENCHMARK_DB", str(tmp_path / "settings-timeout.sqlite3"))
     monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("LLM_MODEL", "synthetic")
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "abc")
     with pytest.raises(ModelConfigError, match="numeric"):
-        ModelConfig.from_env()
+        effective_config()
 
 
 def test_transport_posts_once(model_server: str, model_state: ModelState) -> None:

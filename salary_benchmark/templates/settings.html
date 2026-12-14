@@ -3,7 +3,7 @@
 <section class="hero">
   <p class="eyebrow">设置 · BYOK</p>
   <h1>用你自己的模型 Key</h1>
-  <p class="lede">Key 只存在本机 SQLite，单行、nonce 封印、界面只显示末四位；页面保存后 Web 与 CLI 同时生效。</p>
+  <p class="lede">Key 只存在本机 SQLite，单行、nonce 封印、界面只显示末四位；每次调用逐字段解析，外部非空环境值优先，保存值回退。清除只删除本地保存的 Key，不影响显式外部环境 Key。</p>
 </section>
 <section class="grid two">
   <article class="card">

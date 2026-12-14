@@ -12,7 +12,6 @@ from fastapi.templating import Jinja2Templates
 
 from salary_benchmark import __version__
 from salary_benchmark.domain.ai_settings import (
-    apply_env,
     clear_key,
     probe_saved,
     save_settings,
@@ -61,6 +60,10 @@ def _record_json(record: dict[str, Any]) -> dict[str, Any]:
         "p50": record["p50"],
         "updated_at": record["updated_at"],
         "digests": record["payload"]["digests"],
+        "stage": record["payload"].get("stage", "base"),
+        "edited": record["payload"].get("edited", False),
+        "edit_log": record["payload"].get("edit_log", []),
+        "model_meta": record["payload"].get("model_meta", {}),
         "output": record["payload"]["output"],
         "gate": record["payload"]["gate"],
         "facts": record["payload"]["facts"],
@@ -165,6 +168,10 @@ def statement_page(request: Request, review_id: str) -> HTMLResponse:
             "gate": payload["gate"],
             "plan": payload.get("plan") or {},
             "digests": payload["digests"],
+            "stage": payload.get("stage", "base"),
+            "edited": payload.get("edited", False),
+            "edit_log": payload.get("edit_log", []),
+            "model_meta": payload.get("model_meta", {}),
         },
     )
 
@@ -314,7 +321,6 @@ def probe_settings() -> dict[str, Any]:
 
 @app.post("/agent/reports")
 def create_agent_report(case: dict[str, Any]) -> dict[str, Any]:
-    apply_env()
     try:
         result = run_agent_card(case, store=Store())
     except (CaseValidationError, FactsError) as exc:

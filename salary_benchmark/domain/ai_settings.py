@@ -1,4 +1,9 @@
-"""BYOK runtime model settings for salary-benchmark (single-row SQLite)."""
+"""BYOK runtime model settings for salary-benchmark (single-row SQLite).
+
+Resolution is intentionally per field and happens on every call:
+non-empty ``LLM_*`` environment values win for that field; otherwise the
+saved SQLite value is used.  Nothing is copied into ``os.environ``.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from salary_benchmark.domain.model import ModelConfigError, probe_model
+from salary_benchmark.domain.model import ModelConfig, ModelConfigError, probe_model
 from salary_benchmark.domain.store import db_path
 
 ModelError = ModelConfigError
@@ -99,24 +104,86 @@ class SettingsStore:
             conn.commit()
         return self.view()
 
-    def view(self) -> dict[str, Any]:
+    def resolved(self) -> dict[str, Any]:
         base_url, model, sealed, updated = self._row()
         try:
-            key = unseal(sealed) if sealed else ""
+            saved_key = unseal(sealed) if sealed else ""
         except ValueError:
-            key = ""
-        source = "database" if base_url or model or sealed else "environment"
-        if source == "environment":
-            base_url = os.getenv("LLM_BASE_URL", "").strip()
-            model = os.getenv("LLM_MODEL", "").strip()
-            key = os.getenv("LLM_API_KEY", "").strip()
+            saved_key = ""
+        saved = {"base_url": base_url, "model": model, "api_key": saved_key}
+
+        def pick(env_name: str, saved_value: str) -> dict[str, str]:
+            env_value = os.getenv(env_name, "").strip()
+            if env_value:
+                return {"value": env_value, "source": "environment"}
+            if saved_value:
+                return {"value": saved_value, "source": "database"}
+            return {"value": "", "source": "none"}
+
+        fields = {
+            "base_url": pick("LLM_BASE_URL", saved["base_url"]),
+            "model": pick("LLM_MODEL", saved["model"]),
+            "api_key": pick("LLM_API_KEY", saved["api_key"]),
+        }
+        timeout = os.getenv("LLM_TIMEOUT_SECONDS", "").strip()
         return {
-            "base_url": base_url,
-            "model": model,
+            "base_url": fields["base_url"]["value"],
+            "model": fields["model"]["value"],
+            "api_key": fields["api_key"]["value"],
+            "timeout_seconds": timeout or "30",
+            "fields": fields,
+            "saved": saved,
+            "updated_at": updated,
+        }
+
+    def view(self) -> dict[str, Any]:
+        resolved = self.resolved()
+        fields = resolved["fields"]
+        overall = (
+            "environment"
+            if any(fields[name]["source"] == "environment" for name in fields)
+            else "database"
+            if any(fields[name]["source"] == "database" for name in fields)
+            else "none"
+        )
+        key = fields["api_key"]["value"]
+        saved_key = resolved["saved"]["api_key"]
+        return {
+            "base_url": resolved["base_url"],
+            "model": resolved["model"],
             "key_masked": mask_key(key),
             "has_key": bool(key),
-            "updated_at": updated,
-            "source": source,
+            "updated_at": resolved["updated_at"],
+            "source": overall,
+            "fields": {
+                "base_url": {
+                    "source": fields["base_url"]["source"],
+                    "value": resolved["base_url"],
+                    "saved": resolved["saved"]["base_url"],
+                },
+                "model": {
+                    "source": fields["model"]["source"],
+                    "value": resolved["model"],
+                    "saved": resolved["saved"]["model"],
+                },
+                "api_key": {
+                    "source": fields["api_key"]["source"],
+                    "masked": mask_key(key),
+                    "saved_masked": mask_key(saved_key),
+                    "has_key": bool(key),
+                },
+                "timeout_seconds": {
+                    "source": "environment"
+                    if os.getenv("LLM_TIMEOUT_SECONDS", "").strip()
+                    else "default",
+                    "value": resolved["timeout_seconds"],
+                },
+            },
+            "saved": {
+                "base_url": resolved["saved"]["base_url"],
+                "model": resolved["saved"]["model"],
+                "key_masked": mask_key(saved_key),
+            },
         }
 
 
@@ -134,40 +201,35 @@ def settings_view() -> dict[str, Any]:
     return SettingsStore().view()
 
 
-def _overlay_env(view: dict[str, Any]) -> dict[str, str | None]:
-    sealed = SettingsStore()._row()[2]
-    saved: dict[str, str | None] = {}
-    for name, value in (
-        ("LLM_BASE_URL", view["base_url"]),
-        ("LLM_MODEL", view["model"]),
-        ("LLM_API_KEY", unseal(sealed) if sealed else ""),
-    ):
-        if value:
-            saved[name] = os.environ.get(name)
-            os.environ[name] = value
-    return saved
+def effective_config() -> ModelConfig:
+    resolved = SettingsStore().resolved()
+    if not resolved["base_url"] or not resolved["model"]:
+        raise ModelNotConfigured("LLM_BASE_URL and LLM_MODEL must be configured")
+    raw_timeout = resolved["timeout_seconds"]
+    try:
+        timeout = float(raw_timeout)
+    except ValueError as exc:
+        raise ModelConfigError("LLM_TIMEOUT_SECONDS must be numeric") from exc
+    return ModelConfig(
+        base_url=resolved["base_url"].rstrip("/"),
+        model=resolved["model"],
+        api_key=resolved["api_key"],
+        timeout_seconds=timeout,
+    )
 
 
 def probe_saved() -> dict[str, Any]:
-    view = settings_view()
-    if not view["base_url"]:
-        raise ModelNotConfigured("尚未保存模型地址")
-    previous = _overlay_env(view)
-    try:
-        result = probe_model()
-    finally:
-        for name, value in previous.items():
-            if value is None:
-                os.environ.pop(name, None)
-            else:
-                os.environ[name] = value
+    config = effective_config()
+    result = probe_model(config)
     if result.get("status") == "failed":
         raise ModelError(str(result.get("detail", "probe failed")))
     return result
 
 
 def apply_env() -> None:
-    try:
-        _overlay_env(settings_view())
-    except (sqlite3.Error, OSError):
-        return
+    """Compatibility no-op: configuration is resolved at each call.
+
+    Keeping the symbol avoids breaking older imports, but it never mutates
+    ``os.environ`` and never carries a saved key into another process path.
+    """
+    return None

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 - 2026-12-15
+
+- SB-R1：确认/编辑前从原始 case 重建完整 facts 与门禁；绑定原模型稿、模型输出、
+  当前输出、编辑日志与模型元数据；保存 Markdown 字节和 SHA，Agent 计划严格重放。
+- SB-R2：配置改为逐字段实时生效；外部非空 `LLM_*` 优先，SQLite 回退；空 Key 不发
+  `Authorization`，`clear` 不删除显式外部 Key。
+- SB-R3：新增实际产物证据（双合法 base、失败后继续的 Agent 轨迹、合法编辑确认、
+  live BYOK、manifest 与一字节篡改），CI 生成并上传 test-evidence。
+
 ## 0.4.0 - 2026-12-12
 
 - 阶段 C：新增 7 个只读工具（salary_overview / target_detail / caliber_detail /

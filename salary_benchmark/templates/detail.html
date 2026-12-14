@@ -6,7 +6,7 @@
     <h1>{{ output.summary[:40] }}…</h1>
     <p class="muted">对照说明详情：样本、分位、定位与确认动作。</p>
   </div>
-  <span class="badge">{{ record.status }} · v{{ record.version }}</span>
+  <span class="badge">{{ record.status }} · v{{ record.version }} · {{ stage }}{% if edited %} · 已编辑 {{ edit_log|length }} 次{% endif %}</span>
 </section>
 
 <section class="card">
@@ -73,8 +73,13 @@
   </table>
   <div class="result-line"><b>输入</b><span>{{ digests.input_sha256 }}</span></div>
   <div class="result-line"><b>事实</b><span>{{ digests.facts_sha256 }}</span></div>
+  {% if digests.original_output_sha256 %}<div class="result-line"><b>原模型稿</b><span>{{ digests.original_output_sha256 }}</span></div>{% endif %}
+  {% if digests.model_output_sha256 %}<div class="result-line"><b>模型输出</b><span>{{ digests.model_output_sha256 }}</span></div>{% endif %}
   <div class="result-line"><b>终稿</b><span>{{ digests.final_sha256 }}</span></div>
+  {% if digests.markdown_sha256 %}<div class="result-line"><b>Markdown</b><span>{{ digests.markdown_sha256 }}</span></div>{% endif %}
+  <div class="result-line"><b>阶段 / 编辑</b><span>{{ stage }} · {{ "已编辑" if edited else "未编辑" }}{% if edited %} · {{ edit_log|length }} 次{% endif %}</span></div>
   {% if digests.plan_sha256 %}<div class="result-line"><b>计划</b><span>{{ digests.plan_sha256 }}</span></div>{% endif %}
+  {% if model_meta %}<div class="result-line"><b>模型</b><span>{{ model_meta.model }} · {{ model_meta.base_url }} · timeout {{ model_meta.timeout_seconds }}s · Key {{ "已提供" if model_meta.api_key_present else "未提供" }}</span></div>{% endif %}
   <div class="inline">
     <form method="post" action="/reports/{{ record.review_id }}/confirm-page"><button class="button primary" type="submit">确认定稿</button></form>
   </div>

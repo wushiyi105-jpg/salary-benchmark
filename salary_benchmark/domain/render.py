@@ -193,6 +193,12 @@ def render_sheet(
     lines.append("")
     lines.append(f"- 输入摘要：`{digests['input_sha256']}`")
     lines.append(f"- 事实摘要：`{digests['facts_sha256']}`")
+    original_sha = digests.get("original_output_sha256")
+    if original_sha:
+        lines.append(f"- 原模型稿摘要：`{original_sha}`")
+    model_sha = digests.get("model_output_sha256")
+    if model_sha:
+        lines.append(f"- 模型输出摘要：`{model_sha}`")
     lines.append(f"- 成稿摘要：`{digests['final_sha256']}`")
     lines.append(f"- 说明编号：`{digests['review_id']}`")
     lines.append("")

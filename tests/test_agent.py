@@ -154,6 +154,7 @@ def test_confirm_replays_tools_and_rejects_tamper(model_state, model_server, tmp
 def test_byok_seal_save_and_apply_env(tmp_path, monkeypatch):
     monkeypatch.setenv("SALARY_BENCHMARK_DB", str(tmp_path / "settings.sqlite3"))
     monkeypatch.setenv("SALARY_BENCHMARK_SETTINGS_SECRET", "unit-test-secret")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     token = seal("sk-unit-12345678")
     assert unseal(token) == "sk-unit-12345678"
     view = save_settings("https://api.example.com/v1", "glm-4.6", "sk-unit-12345678")
@@ -164,7 +165,7 @@ def test_byok_seal_save_and_apply_env(tmp_path, monkeypatch):
     apply_env()
     import os
 
-    assert os.environ["LLM_API_KEY"] == "sk-unit-12345678"
+    assert "LLM_API_KEY" not in os.environ
 
 
 def test_seven_pages_and_static(tmp_path, monkeypatch):
