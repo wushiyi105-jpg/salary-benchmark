@@ -129,7 +129,7 @@ def test_agent_http_happy_path_and_plan_digest(model_state, model_server, tmp_pa
     assert confirmed["status"] == "confirmed"
 
 
-def test_agent_retries_rejected_final_and_keeps_trace_consecutive():
+def test_agent_retries_rejected_final_and_keeps_trace_consecutive(tmp_path):
     from salary_benchmark.domain.facts import build_facts
     from tests.fixture_model import valid_output
 
@@ -157,7 +157,7 @@ def test_agent_retries_rejected_final_and_keeps_trace_consecutive():
             }
         return {"action": "final", "output": output, "reason": "按反馈修正"}
 
-    result = run_agent_card(case, decide=decide, store=Store(":memory:"))
+    result = run_agent_card(case, decide=decide, store=Store(tmp_path / "retry.sqlite3"))
     plan = result["record"]["payload"]["plan"]
     assert plan["step_count"] == 3
     assert [item["step"] for item in plan["trace"]] == [1, 2, 3]
