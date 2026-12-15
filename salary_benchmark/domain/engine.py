@@ -349,17 +349,24 @@ def run_agent_card(
         def default_decide(state: dict[str, Any], trace: list[dict[str, Any]]) -> dict[str, Any]:
             tools = json.dumps(state["tools"], ensure_ascii=False)
             history = json.dumps(trace, ensure_ascii=False, default=str)
+            feedback = json.dumps(state.get("feedback", []), ensure_ascii=False)
             instruction = (
                 "你可以调用只读工具读取薪酬样本与分位证据，然后一次性给出"
                 "薪酬分位对照说明。每步只输出 JSON：\n"
                 '调用工具：{"action":"tool","tool":"工具名","args":{...},"reason":"为什么查"}\n'
                 '给出终稿：{"action":"final","output":{六个键},"reason":"结论"}\n'
                 f"可用工具：{tools}\n已执行步骤：{history}\n"
+                f"最近失败反馈：{feedback}\n"
+                "工具参数必须严格符合每个工具的 args_schema；problem_detail 和 "
+                "caliber_detail 一次只传一个字符串 code，不要传数组。\n"
                 f"第 {state['step']} 步，最多 {TOOL_STEP_LIMIT} 步。"
-                "至少调用两个不同工具，再给终稿；终稿必须通过全部确定性门禁。"
+                "至少调用两个不同工具，再给终稿；终稿 sample_rows 必须覆盖 "
+                "recommended.sample_ids 的全部样本；终稿必须通过全部确定性门禁。"
+                "如果上次终稿被门禁拒绝，请按失败反馈修正后重交完整 JSON。"
             )
             return transport.complete(
-                build_messages(facts) + [{"role": "user", "content": instruction}]
+                build_messages(facts) + [{"role": "user", "content": instruction}],
+                allow_trailing=True,
             )
 
         decide_fn = default_decide

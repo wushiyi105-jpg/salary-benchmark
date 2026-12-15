@@ -17,19 +17,21 @@ SYSTEM_PROMPT = """你是一名薪酬分析助手，服务对象是 HR 与业务
 
 硬规则：
 1. 所有分位、样本数、年包、涨幅百分比必须逐字照抄输入事实，不得四舍五入、不得自造样本编号。
-2. summary（{smin}-{smax} 字）必须写明「样本 N 条」「采用口径：X」
-   「P25 X 万元」「P50 X 万元」「P75 X 万元」「当前年包 X 万元」
-   「定位：低于 P25/P25-P50/P50-P75/高于 P75」「距 P50 X%」。
-3. sample_rows（{rmin}-{rmax} 条）只覆盖推荐口径内的样本，每条键固定为
+2. summary（{smin}-{smax} 字）必须逐字出现以下短语（不得改写为「推荐口径样本」等变体）：
+   「样本 {recommended_n} 条」（这里的样本数指推荐口径样本数，不是库内总样本数）、
+   「采用口径：{caliber_label}」、「P25 X 万元」「P50 X 万元」「P75 X 万元」
+   「当前年包 X 万元」「定位：低于 P25/P25-P50/P50-P75/高于 P75」「距 P50 X%」。
+3. sample_rows 必须逐条覆盖「推荐口径」recommended.sample_ids 的全部样本，
+   条数必须等于 recommended.n（{rmin}-{rmax} 条）；只覆盖推荐口径内的样本，每条键固定为
    sample_id、comparability、quote：
-   - sample_id 必须是推荐口径 sample_ids 里的编号；
+   - sample_id 必须是推荐口径 sample_ids 里的编号，不得漏掉其中任何一条；
    - comparability（{cmin}-{cmax} 字）说明职责重合、职级对应或城市折算中的可比点；
    - quote（{qmin}-{qmax} 字）必须是该样本 responsibilities 的原文连续片段，逐字照抄，
      不得改写、不得拼接、不得引用其他样本的职责。
 4. excluded 必须覆盖程序排除的每一条样本，键固定为 sample_id、reason，
    reason（{xmin}-{xmax} 字）说明为什么不可比，不得把被排除样本写进 sample_rows。
-5. positioning {pmin}-{pmax} 条，每条 {ptmin}-{ptmax} 字，解释分位定位与涨幅空间，
-   必须出现 P25/P50/P75 或百分比数字，不得给出新的分位。
+5. positioning {pmin}-{pmax} 条，每条 {ptmin}-{ptmax} 字，解释分位定位与涨幅空间；
+   每一条都必须出现 P25/P50/P75、万元或百分比数字中的至少一个，不得给出新的分位。
 6. checks {kmin}-{kmax} 条，每条 {ktmin}-{ktmax} 字，写需要 HR 或业务方确认的动作
    （如年包口径是否含年终奖与股权、职级映射是否一致）。
 7. risks {wmin}-{wmax} 条，每条 {wtmin}-{wtmax} 字，说明保留风险、数据时效或口径风险。
@@ -86,6 +88,8 @@ def build_messages(facts: dict[str, Any]) -> list[dict[str, str]]:
         wmax=LIMITS["risk_max"],
         wtmin=LIMITS["risk_text_min"],
         wtmax=LIMITS["risk_text_max"],
+        recommended_n=facts["counts"]["recommended_n"],
+        caliber_label=facts["recommended"]["label"] if facts["recommended"] else "",
         forbidden="、".join(FORBIDDEN_PHRASES),
     )
     payload = {
@@ -138,7 +142,9 @@ class HttpTransport:
         self.config = config
         self.requests = 0
 
-    def complete(self, messages: list[dict[str, str]]) -> dict[str, Any]:
+    def complete(
+        self, messages: list[dict[str, str]], *, allow_trailing: bool = False
+    ) -> dict[str, Any]:
         body = json.dumps(
             {"model": self.config.model, "messages": messages, "temperature": 0},
             ensure_ascii=False,
@@ -170,7 +176,7 @@ class HttpTransport:
             envelope = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ModelOutputError("model response is not JSON") from exc
-        return parse_envelope(envelope)
+        return parse_envelope(envelope, allow_trailing=allow_trailing)
 
 
 def resolve_config() -> ModelConfig:
@@ -188,7 +194,7 @@ def probe_model(config: ModelConfig | None = None) -> dict[str, Any]:
     return {"status": "ok", "requests": transport.requests, "reply_keys": sorted(raw)}
 
 
-def parse_envelope(envelope: Any) -> dict[str, Any]:
+def parse_envelope(envelope: Any, *, allow_trailing: bool = False) -> dict[str, Any]:
     if not isinstance(envelope, dict):
         raise ModelOutputError("envelope must be an object")
     choices = envelope.get("choices")
@@ -200,11 +206,16 @@ def parse_envelope(envelope: Any) -> dict[str, Any]:
         raise ModelOutputError("message content must be a non-empty string")
     text = content.strip()
     if text.startswith("```"):
-        text = text.strip("`")
-        if text.startswith("json"):
-            text = text[4:]
+        text = text[3:].lstrip()
+        if text.lower().startswith("json"):
+            text = text[4:].lstrip()
+        if text.endswith("```"):
+            text = text[:-3].rstrip()
     try:
-        parsed = json.loads(text)
+        if allow_trailing:
+            parsed, _ = json.JSONDecoder().raw_decode(text)
+        else:
+            parsed = json.loads(text)
     except json.JSONDecodeError as exc:
         raise ModelOutputError(f"model content is not JSON: {exc}") from exc
     if not isinstance(parsed, dict):

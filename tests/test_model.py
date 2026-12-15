@@ -53,6 +53,15 @@ def test_parse_envelope_fenced_json() -> None:
     assert parse_envelope(envelope_obj) == payload
 
 
+def test_parse_envelope_allows_trailing_text_only_when_requested() -> None:
+    payload: dict[str, Any] = {"summary": "x"}
+    envelope_obj = envelope(payload)
+    envelope_obj["choices"][0]["message"]["content"] = json.dumps(payload) + "\n说明文字"
+    with pytest.raises(ModelOutputError, match="not JSON"):
+        parse_envelope(envelope_obj)
+    assert parse_envelope(envelope_obj, allow_trailing=True) == payload
+
+
 def test_parse_envelope_rejects_missing_choices() -> None:
     with pytest.raises(ModelOutputError, match="choices"):
         parse_envelope({"choices": []})

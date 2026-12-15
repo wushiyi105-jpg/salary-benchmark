@@ -90,29 +90,51 @@ def run_agent_plan(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     registry = ToolRegistry(facts, source_refs)
     trace: list[dict[str, Any]] = []
+    feedback: list[str] = []
     tool_calls = 0
+    last_error = ""
     for index in range(1, max_steps + 1):
         try:
-            step = decide({"step": index, "tools": registry.describe(), "trace": trace}, trace)
+            step = decide(
+                {
+                    "step": index,
+                    "tools": registry.describe(),
+                    "trace": trace,
+                    "feedback": feedback[-3:],
+                },
+                trace,
+            )
         except PlanStepLimitError:
             raise
         except Exception as exc:
-            raise PlanError(f"model decision failed at step {index}: {exc}") from exc
-        step = _decision(step, index)
+            last_error = f"model decision failed at step {index}: {exc}"
+            feedback.append(last_error)
+            continue
+        try:
+            step = _decision(step, index)
+        except PlanError as exc:
+            last_error = str(exc)
+            feedback.append(f"第 {index} 步决策不合法：{exc}")
+            continue
         if step["action"] == "tool":
             try:
                 result = registry.call(step["tool"], step["args"])
             except ToolNotFoundError as exc:
-                trace.append(_step_record(index, "tool", step, ok=False, error=str(exc)))
+                trace.append(
+                    _step_record(len(trace) + 1, "tool", step, ok=False, error=str(exc))
+                )
                 raise PlanError(str(exc)) from exc
             except ToolError as exc:
                 error = f"{type(exc).__name__}: {exc}"
-                trace.append(_step_record(index, "tool", step, ok=False, error=error))
+                trace.append(
+                    _step_record(len(trace) + 1, "tool", step, ok=False, error=error)
+                )
+                feedback.append(f"工具 {step['tool']} 失败：{error}")
                 continue
             tool_calls += 1
             trace.append(
                 _step_record(
-                    index,
+                    len(trace) + 1,
                     "tool",
                     step,
                     ok=True,
@@ -122,17 +144,19 @@ def run_agent_plan(
             )
             continue
         if tool_calls == 0:
-            message = "final requires tool observation"
-            trace.append(_step_record(index, "final", step, ok=False, error=message))
-            raise PlanError("final before any successful tool call")
+            last_error = "final before any successful tool call"
+            feedback.append(last_error)
+            continue
         try:
             checked = validate_output(facts, step["output"])
         except PlanError as exc:
-            trace.append(_step_record(index, "final", step, ok=False, error=str(exc)))
-            raise
-        trace.append(_step_record(index, "final", step, ok=True))
+            last_error = str(exc)
+            feedback.append(f"终稿未通过门禁，必须修改后重交：{exc}")
+            continue
+        trace.append(_step_record(len(trace) + 1, "final", step, ok=True))
         return checked, trace
-    raise PlanStepLimitError(f"plan exceeded {max_steps} steps without final")
+    detail = f"; last error: {last_error}" if last_error else ""
+    raise PlanStepLimitError(f"plan exceeded {max_steps} steps without final{detail}")
 
 
 def _digest(payload: Any) -> str:

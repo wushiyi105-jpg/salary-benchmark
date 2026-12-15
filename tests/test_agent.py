@@ -44,9 +44,15 @@ def test_tools_are_disjoint_and_reject_unknown():
 
     case = _case()
     reg = ToolRegistry(build_facts(case), _refs(case))
-    assert len(reg.describe()) == 7
+    tools = reg.describe()
+    assert len(tools) == 7
+    assert all(item["args_schema"]["type"] == "object" for item in tools)
+    problem = next(item for item in tools if item["name"] == "problem_detail")
+    assert problem["args_schema"]["properties"]["code"]["type"] == "string"
     with pytest.raises(ToolArgumentError):
         reg.call("sample_detail", {"sample_id": "S-99"})
+    with pytest.raises(ToolArgumentError, match="one string code"):
+        reg.call("problem_detail", {"code": ["R-SMALL", "R-BELOW"]})
     with pytest.raises(ToolArgumentError):
         reg.call("source_lookup", {"source_id": "S9"})
     with pytest.raises(ToolArgumentError):
@@ -121,6 +127,41 @@ def test_agent_http_happy_path_and_plan_digest(model_state, model_server, tmp_pa
     assert result["http_requests"] == 3
     confirmed = confirm_statement(result["digests"]["review_id"], store=Store(db))
     assert confirmed["status"] == "confirmed"
+
+
+def test_agent_retries_rejected_final_and_keeps_trace_consecutive():
+    from salary_benchmark.domain.facts import build_facts
+    from tests.fixture_model import valid_output
+
+    case = _case()
+    facts = build_facts(case)
+    output = valid_output(facts)
+    calls = {"n": 0}
+
+    def decide(state, trace):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return {"action": "tool", "tool": "salary_overview", "args": {}, "reason": "总览"}
+        if calls["n"] == 2:
+            return {
+                "action": "tool",
+                "tool": "caliber_detail",
+                "args": {"code": "B"},
+                "reason": "看口径",
+            }
+        if calls["n"] == 3:
+            return {
+                "action": "final",
+                "output": {**output, "sample_rows": []},
+                "reason": "故意漏样本，触发 G2-2",
+            }
+        return {"action": "final", "output": output, "reason": "按反馈修正"}
+
+    result = run_agent_card(case, decide=decide, store=Store(":memory:"))
+    plan = result["record"]["payload"]["plan"]
+    assert plan["step_count"] == 3
+    assert [item["step"] for item in plan["trace"]] == [1, 2, 3]
+    assert result["gate"]["passed"] is True
 
 
 def test_confirm_replays_tools_and_rejects_tamper(model_state, model_server, tmp_path):

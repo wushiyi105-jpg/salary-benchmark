@@ -9,6 +9,11 @@
 程序确定性计算；模型先通过 7 个只读工具取证，再逐样本解释可比性、说明排除原因、组织定位叙述并
 给出待确认动作。每个工具观察落 SHA，计划与轨迹入库，输出必须通过 20 项门禁才能落库为正式对象。
 
+0.4.2 补充了真实模型暴露的协议加固：工具描述携带 `args_schema`、终稿必须覆盖推荐口径全部样本、
+门禁失败可带反馈重交、Agent JSON 支持围栏/尾随说明、CLI 延迟创建 Store 并固定 LF 导出。
+2026-12-15 的真实 `deepseek-flash` 实测 T1（`SB-7093EF8A0913`）与 T2（`SB-B6DB822D9007`）
+均 20/20 门禁通过，T3 缺字段输入 exit 2 且无 DB/成稿；真实用户采用材料尚未取得，L3 仍为待验证。
+
 ## 领取与执行
 
 - CLI：`python -m salary_benchmark agent -i examples/salary-benchmark-case.json -s out/statement.md`

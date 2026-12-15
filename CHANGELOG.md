@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2 - 2026-12-15
+
+- SB-L3-R1：工具描述新增 `args_schema`，明确 `caliber_detail`/`problem_detail`
+  每次只接收一个字符串 `code`；真实模型把问题码传成数组时返回可诊断的业务错误，
+  不再连续消耗步数猜测参数。
+- SB-L3-R2：终稿规则明确 `sample_rows` 必须覆盖 `recommended.sample_ids` 全部样本，
+  条数等于 `recommended.n`；修复真实模型漏掉 S-04、S-07 触发 G2-2 的缺口。
+- SB-L3-R3：JSON 解析支持带空白的代码围栏，并在 Agent 决策中允许单个 JSON 后跟
+  说明文字；仍拒绝多对象拼接，避免把模型闲聊误当协议。
+- SB-L3-R4：CLI 延迟到输入/事实校验与计划成功后创建 Store；无效输入不再留下空
+  SQLite。Sheet 与 export 显式使用 LF 换行，导出字节与 `markdown_sha256` 一致。
+
 ## 0.4.1 - 2026-12-15
 
 - SB-R1：确认/编辑前从原始 case 重建完整 facts 与门禁；绑定原模型稿、模型输出、

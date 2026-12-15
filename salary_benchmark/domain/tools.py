@@ -9,8 +9,47 @@ from typing import Any
 
 from salary_benchmark.domain.spec import CALIBERS
 
-TOOL_VERSION = "1.0"
+TOOL_VERSION = "1.1"
 TOOL_STEP_LIMIT = 5
+
+# The model receives this schema on every planning step.  Without it, a real
+# model has to guess whether ``problem_detail`` takes one code or a list.
+TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
+    "salary_overview": {"type": "object", "properties": {}, "additionalProperties": False},
+    "target_detail": {"type": "object", "properties": {}, "additionalProperties": False},
+    "caliber_detail": {
+        "type": "object",
+        "properties": {
+            "code": {"type": "string", "enum": ["A", "B", "C"], "description": "一次只传一个口径"}
+        },
+        "required": ["code"],
+        "additionalProperties": False,
+    },
+    "sample_detail": {
+        "type": "object",
+        "properties": {"sample_id": {"type": "string", "description": "例如 S-01"}},
+        "required": ["sample_id"],
+        "additionalProperties": False,
+    },
+    "stance_detail": {"type": "object", "properties": {}, "additionalProperties": False},
+    "problem_detail": {
+        "type": "object",
+        "properties": {
+            "code": {
+                "type": "string",
+                "description": "一次只传一个问题码，例如 R-SMALL；不要传数组",
+            }
+        },
+        "required": ["code"],
+        "additionalProperties": False,
+    },
+    "source_lookup": {
+        "type": "object",
+        "properties": {"source_id": {"type": "string", "description": "例如 S1"}},
+        "required": ["source_id"],
+        "additionalProperties": False,
+    },
+}
 
 
 class ToolError(ValueError):
@@ -85,7 +124,12 @@ class ToolRegistry:
 
     def describe(self) -> list[dict[str, Any]]:
         return [
-            {"name": name, "description": desc} for name, (desc, _) in sorted(self._tools.items())
+            {
+                "name": name,
+                "description": desc,
+                "args_schema": TOOL_SCHEMAS[name],
+            }
+            for name, (desc, _) in sorted(self._tools.items())
         ]
 
     def call(self, name: Any, args: Any) -> dict[str, Any]:
@@ -152,11 +196,18 @@ class ToolRegistry:
         return dict(self.facts["stance"])
 
     def _problem_detail(self, args: dict[str, Any]) -> dict[str, Any]:
-        code = _require_str(args, "code")
+        valid = [item["code"] for item in self.facts["problems"]]
+        try:
+            code = _require_str(args, "code")
+        except ToolArgumentError as exc:
+            raise ToolArgumentError(
+                "problem_detail accepts exactly one string code per call; "
+                f"valid codes: {valid}; got: {args.get('code')!r}"
+            ) from exc
         _only(args, ("code",))
         rows = [item for item in self.facts["problems"] if item["code"] == code]
         if not rows:
-            raise ToolArgumentError(f"unknown problem code: {code}")
+            raise ToolArgumentError(f"unknown problem code: {code}; valid codes: {valid}")
         return {"code": code, "count": len(rows), "items": rows}
 
     def _source_lookup(self, args: dict[str, Any]) -> dict[str, Any]:
